@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Assistant IA — MRE AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#0B1E33; --navy-2:#16304F; --navy-tint:#E7ECF3;
+  --gold:#C9972E; --gold-tint:#FBF1DC;
+  --green:#3F8F3F; --green-tint:#E6F1E3;
+  --gray:#DCD9CE; --surface:#F7F6F2;
+  --text:#16233A; --text-soft:#5F6B82; --white:#FFFFFF;
+  --radius:16px; --radius-sm:10px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;}
+body{font-family:'Inter',sans-serif;background:var(--white);color:var(--text);line-height:1.6;display:flex;flex-direction:column;}
+h1,h2,h3{font-family:'Fraunces',serif;font-weight:500;letter-spacing:-0.01em;}
+.container{max-width:1200px;margin:auto;padding:0 24px;}
+a{color:inherit;}
+/* HEADER identique aux autres pages */
+header{padding:18px 0;border-bottom:1px solid var(--gray);background:var(--white);flex-shrink:0;}
+.header-inner{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;}
+.logo{display:flex;align-items:center;gap:11px;}
+.logo-mark{width:38px;height:38px;border-radius:11px;background:var(--navy);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.logo-mark svg{width:20px;height:20px;}
+.logo-title{font-size:18px;font-weight:700;color:var(--navy);font-family:'Inter',sans-serif;}
+.logo-sub{font-size:10.5px;color:var(--text-soft);}
+nav ul{display:flex;list-style:none;gap:26px;align-items:center;flex-wrap:wrap;}
+nav ul li a{text-decoration:none;font-weight:500;font-size:14px;color:var(--text);}
+nav ul li a.active{color:var(--navy);font-weight:700;}
+.btn-admin{background:var(--navy);color:var(--white) !important;padding:9px 20px;border-radius:22px;font-size:13.5px !important;}
+
+/* CHAT PAGE LAYOUT */
+.chat-page{flex:1;display:flex;min-height:0;background:var(--surface);}
+.chat-shell{max-width:1100px;margin:24px auto;width:100%;flex:1;display:flex;background:var(--white);border:1px solid var(--gray);border-radius:20px;overflow:hidden;box-shadow:0 10px 30px rgba(11,30,51,.06);min-height:0;}
+
+.chat-sidebar{width:260px;flex-shrink:0;background:var(--surface);border-right:1px solid var(--gray);padding:22px;display:flex;flex-direction:column;}
+.chat-sidebar-label{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-soft);font-weight:700;margin-bottom:10px;}
+.active-agent-card{background:var(--white);border:1px solid var(--gray);border-radius:12px;padding:14px;margin-bottom:20px;}
+.agent-pill{display:inline-flex;align-items:center;gap:7px;background:var(--green-tint);color:#2C6B2C;padding:6px 12px;border-radius:16px;font-size:12.5px;font-weight:700;}
+.agent-about{font-size:12px;color:var(--text-soft);margin-top:14px;line-height:1.55;}
+.sector-switch-label{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-soft);font-weight:700;margin-bottom:10px;}
+.sector-switch{display:flex;flex-direction:column;gap:6px;}
+.sector-btn{display:flex;align-items:center;gap:9px;padding:9px 12px;border-radius:10px;border:1px solid transparent;background:none;text-align:left;font-size:13px;font-weight:500;color:var(--text);cursor:pointer;transition:.2s;}
+.sector-btn:hover{background:var(--white);border-color:var(--gray);}
+.sector-btn.active{background:var(--navy);color:var(--white);}
+
+.chat-main{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;}
+.chat-header{padding:18px 24px;border-bottom:1px solid var(--gray);}
+.chat-header h1{font-size:17px;color:var(--navy);}
+.chat-header p{font-size:12.5px;color:var(--text-soft);margin-top:2px;}
+.chat-messages{flex:1;padding:24px;overflow-y:auto;background:var(--white);min-height:0;}
+.msg{margin-bottom:16px;max-width:76%;}
+.msg.user{margin-left:auto;}
+.msg-bubble{padding:12px 17px;border-radius:14px;font-size:14.5px;word-wrap:break-word;}
+.msg.user .msg-bubble{background:var(--navy);color:var(--white);border-bottom-right-radius:4px;}
+.msg.bot .msg-bubble{background:var(--surface);color:var(--text);border-bottom-left-radius:4px;}
+.msg-meta{font-size:11px;color:var(--text-soft);margin-top:5px;padding:0 4px;}
+.msg.user .msg-meta{text-align:right;}
+.msg.bot .msg-meta .source-tag{color:var(--green);font-weight:600;}
+.msg .markdown-content strong{color:var(--navy-2);}
+.msg .markdown-content ul,.msg .markdown-content ol{padding-left:18px;margin:4px 0;}
+.typing{color:var(--text-soft);font-style:italic;padding:6px 4px;font-size:13px;}
+.quick-replies{display:flex;flex-wrap:wrap;gap:8px;padding:14px 24px;border-top:1px solid var(--gray);}
+.quick-reply{background:var(--white);border:1px solid var(--gray);color:var(--text);padding:7px 13px;border-radius:20px;font-size:12px;cursor:pointer;transition:.2s;}
+.quick-reply:hover{border-color:var(--navy);color:var(--navy);}
+.chat-input-area{display:flex;padding:16px 24px;border-top:1px solid var(--gray);gap:10px;}
+.chat-input-area input{flex:1;padding:12px 18px;border:1px solid var(--gray);border-radius:24px;font-size:14.5px;outline:none;font-family:'Inter',sans-serif;}
+.chat-input-area input:focus{border-color:var(--navy);}
+.chat-input-area button{width:44px;height:44px;border-radius:50%;background:var(--navy);border:none;color:var(--white);cursor:pointer;font-size:15px;transition:.2s;flex-shrink:0;}
+.chat-input-area button:hover{background:var(--navy-2);}
+
+@media (max-width:800px){
+  .chat-shell{flex-direction:column;margin:0;border-radius:0;border:none;}
+  .chat-sidebar{width:100%;flex-direction:row;flex-wrap:wrap;border-right:none;border-bottom:1px solid var(--gray);}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="container header-inner">
+    <div class="logo">
+      <img src="{{ url_for('static', filename='images/logo.png') }}" alt="MRE AI" style="height:38px;width:auto;">
+      <div><div class="logo-title">MRE AI</div><div class="logo-sub">Intelligence au service du pays</div></div>
+    </div>
+    <nav>
+      <ul>
+        <li><a href="{{ url_for('home') }}">Accueil</a></li>
+        <li><a href="{{ url_for('home') }}#opportunities">Opportunités</a></li>
+        <li><a href="{{ url_for('home') }}#sectors">Secteurs</a></li>
+        <li><a href="{{ url_for('chat_page') }}" class="active">Assistant IA</a></li>
+        <li><a href="{{ url_for('observatory') }}">Observatoire</a></li>
+        <li><a href="{{ url_for('login') }}" class="btn-admin">Se connecter</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<div class="chat-page">
+  <div class="chat-shell">
+    <div class="chat-sidebar">
+      <div class="chat-sidebar-label">Agent actif</div>
+      <div class="active-agent-card">
+        <span id="agentPill" class="agent-pill">🏠 Immobilier</span>
+        <div class="agent-about"><strong>À propos de cet agent</strong><br>Répond en s'appuyant uniquement sur des sources vérifiées propres à chaque secteur d'investissement au Maroc.</div>
+      </div>
+      <div class="sector-switch-label">Changer de secteur</div>
+      <div class="sector-switch">
+        <button class="sector-btn active" data-sector="real_estate">🏠 Immobilier</button>
+        <button class="sector-btn" data-sector="agriculture">🌱 Agriculture</button>
+        <button class="sector-btn" data-sector="industry">🏭 Industrie</button>
+        <button class="sector-btn" data-sector="tourism">🌴 Tourisme</button>
+      </div>
+    </div>
+    <div class="chat-main">
+      <div class="chat-header">
+        <h1>Assistant IA MRE</h1>
+        <p>Posez une question, le Router Agent identifie automatiquement le bon secteur.</p>
+      </div>
+      <div id="chatMessages" class="chat-messages">
+        <div class="msg bot">
+          <div class="msg-bubble markdown-content">Bonjour, je suis votre agent IA pour l'investissement au Maroc. Posez votre question pour commencer.</div>
+        </div>
+      </div>
+      <div class="quick-replies">
+        <button class="quick-reply" data-question="Quels sont les droits d'enregistrement pour un achat immobilier ?">Droits d'enregistrement</button>
+        <button class="quick-reply" data-question="Quels sont les rendements locatifs à Tanger ?">Rendements locatifs</button>
+        <button class="quick-reply" data-question="Quelles sont les opportunités en agriculture pour les MRE ?">Agriculture</button>
+        <button class="quick-reply" data-question="Comment investir dans le tourisme au Maroc ?">Tourisme</button>
+      </div>
+      <div class="chat-input-area">
+        <input type="text" id="chatInput" placeholder="Posez une question à l'agent IA..." autofocus>
+        <button id="sendChatBtn">➤</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const SECTOR_ICONS = { real_estate:'🏠', agriculture:'🌱', industry:'🏭', tourism:'🌴' };
+  const SECTOR_LABELS = { real_estate:'Immobilier', agriculture:'Agriculture', industry:'Industrie', tourism:'Tourisme' };
+  const SECTOR_WELCOME = {
+    real_estate: "Bonjour, je suis votre agent Immobilier. Posez-moi une question sur l'investissement immobilier au Maroc.",
+    agriculture: "Bonjour, je suis votre agent Agriculture. Posez-moi une question sur l'investissement agricole au Maroc.",
+    industry: "Bonjour, je suis votre agent Industrie. Posez-moi une question sur l'investissement industriel au Maroc.",
+    tourism: "Bonjour, je suis votre agent Tourisme. Posez-moi une question sur l'investissement touristique au Maroc."
+  };
+  const messagesDiv = document.getElementById('chatMessages');
+  const input = document.getElementById('chatInput');
+  const sendBtn = document.getElementById('sendChatBtn');
+  const quickReplies = document.querySelectorAll('.quick-reply');
+  const agentPill = document.getElementById('agentPill');
+  const sectorBtns = document.querySelectorAll('.sector-btn');
+
+  // Historique de conversation separe par secteur, garde en memoire cote client
+  const histories = {
+    real_estate: [{ sender: 'bot', html: SECTOR_WELCOME.real_estate, sources: [] }],
+    agriculture: null,
+    industry: null,
+    tourism: null,
+  };
+  let currentSector = 'real_estate';
+
+  function timeNow(){
+    const d = new Date();
+    return d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0');
+  }
+
+  function renderMessage(msg){
+    const wrap = document.createElement('div');
+    wrap.className = `msg ${msg.sender}`;
+    const bubble = document.createElement('div');
+    bubble.className = 'msg-bubble markdown-content';
+    bubble.innerHTML = msg.html;
+    wrap.appendChild(bubble);
+    const meta = document.createElement('div');
+    meta.className = 'msg-meta';
+    let metaHtml = timeNow();
+    if (msg.sender === 'user') metaHtml += ' ✓';
+    if (msg.sender === 'bot' && msg.sources && msg.sources.length > 0) {
+      metaHtml = `<span class="source-tag">Source : ${msg.sources.join(', ')}</span>`;
+    }
+    meta.innerHTML = metaHtml;
+    wrap.appendChild(meta);
+    messagesDiv.appendChild(wrap);
+  }
+
+  function renderHistory(sector){
+    messagesDiv.innerHTML = '';
+    (histories[sector] || []).forEach(renderMessage);
+    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+  }
+
+  function setActiveSector(sector){
+    currentSector = sector;
+    agentPill.textContent = `${SECTOR_ICONS[sector] || ''} ${SECTOR_LABELS[sector] || sector}`.trim();
+    sectorBtns.forEach(b => b.classList.toggle('active', b.dataset.sector === sector));
+    if (!histories[sector]) {
+      histories[sector] = [{ sender: 'bot', html: SECTOR_WELCOME[sector] || '', sources: [] }];
+    }
+    renderHistory(sector);
+    input.focus();
+  }
+
+  function addMessage(text, sender, sources = []) {
+    const msg = { sender, html: text, sources };
+    histories[currentSector].push(msg);
+    renderMessage(msg);
+    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+  }
+
+  function showTyping() {
+    const div = document.createElement('div');
+    div.className = 'msg bot typing';
+    div.id = 'typingIndicator';
+    div.textContent = "L'agent réfléchit...";
+    messagesDiv.appendChild(div);
+    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+  }
+  function removeTyping() {
+    const el = document.getElementById('typingIndicator');
+    if (el) el.remove();
+  }
+
+  async function sendMessage(overrideText) {
+    const message = (overrideText !== undefined ? overrideText : input.value).trim();
+    if (!message) return;
+    input.value = '';
+    addMessage(message, 'user');
+    showTyping();
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message, sector: currentSector })
+      });
+      removeTyping();
+      if (!response.ok) {
+        const err = await response.json();
+        addMessage(`Erreur : ${err.error || 'problème de connexion'}`, 'bot');
+        return;
+      }
+      const data = await response.json();
+      addMessage(data.response, 'bot', data.sources || []);
+    } catch (error) {
+      removeTyping();
+      addMessage("Impossible de joindre le serveur. Vérifiez que Flask est bien lancé.", 'bot');
+      console.error(error);
+    }
+  }
+
+  sendBtn.addEventListener('click', () => sendMessage());
+  input.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
+  quickReplies.forEach(btn => btn.addEventListener('click', () => sendMessage(btn.dataset.question)));
+
+  // Cliquer sur un secteur bascule juste le chat actif : aucun message n'est envoye
+  sectorBtns.forEach(btn => {
+    btn.addEventListener('click', () => setActiveSector(btn.dataset.sector));
+  });
+
+  // Arrivee depuis "?sector=xxx" (ex: carte secteur de la homepage) : on bascule sur cet
+  // agent, sans envoyer de message automatiquement
+  const params = new URLSearchParams(window.location.search);
+  const initialSector = params.get('sector');
+  if (initialSector && SECTOR_LABELS[initialSector]) {
+    setActiveSector(initialSector);
+  } else {
+    renderHistory(currentSector);
+  }
+
+</script>
+</body>
+</html>

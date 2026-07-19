@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard admin — MRE AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#0B1E33; --navy-2:#16304F; --navy-tint:#E7ECF3;
+  --gold:#C9972E; --gold-tint:#FBF1DC;
+  --green:#3F8F3F; --green-tint:#E6F1E3;
+  --gray:#DCD9CE; --surface:#F7F6F2;
+  --text:#16233A; --text-soft:#5F6B82; --white:#FFFFFF;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Inter',sans-serif;background:var(--surface);color:var(--text);}
+a{color:inherit;text-decoration:none;}
+
+.layout{display:flex;min-height:100vh;}
+
+.sidebar{width:230px;flex-shrink:0;background:var(--navy);color:#fff;display:flex;flex-direction:column;padding:22px 16px;}
+.sidebar-logo{display:flex;align-items:center;gap:10px;padding:0 8px 26px;}
+.sidebar-logo-mark{width:32px;height:32px;border-radius:9px;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;font-family:'Fraunces',serif;font-weight:600;font-size:13px;}
+.sidebar-logo-title{font-size:15px;font-weight:700;}
+.sidebar-logo-sub{font-size:10px;opacity:.55;}
+.nav-item{display:flex;align-items:center;gap:11px;padding:11px 12px;border-radius:10px;font-size:14px;font-weight:500;color:rgba(255,255,255,.75);margin-bottom:2px;transition:.2s;}
+.nav-item .ic{width:18px;text-align:center;}
+.nav-item:hover{background:rgba(255,255,255,.06);color:#fff;}
+.nav-item.active{background:rgba(255,255,255,.12);color:#fff;}
+.sidebar-bottom{margin-top:auto;padding-top:14px;border-top:1px solid rgba(255,255,255,.12);}
+
+.main{flex:1;min-width:0;}
+.topbar{background:var(--white);border-bottom:1px solid var(--gray);padding:16px 32px;display:flex;justify-content:space-between;align-items:center;}
+.topbar h1{font-family:'Fraunces',serif;font-weight:500;font-size:19px;color:var(--navy);}
+.topbar .who{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--text-soft);}
+.who-avatar{width:30px;height:30px;border-radius:50%;background:var(--navy-tint);color:var(--navy-2);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;}
+
+.content{padding:28px 32px 60px;}
+.flash{padding:10px 16px;border-radius:10px;margin-bottom:18px;font-size:13.5px;font-weight:500;}
+.flash.success{background:var(--green-tint);color:#2C6B2C;}
+.flash.error{background:#FBEAEA;color:#A23B3B;}
+
+.stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:26px;}
+.stat-card{background:var(--white);border:1px solid var(--gray);border-radius:14px;padding:18px 20px;}
+.stat-icon{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;margin-bottom:12px;}
+.stat-icon.navy{background:var(--navy-tint);}
+.stat-icon.green{background:var(--green-tint);}
+.stat-icon.gold{background:var(--gold-tint);}
+.stat-value{font-family:'Fraunces',serif;font-weight:600;font-size:24px;color:var(--navy);}
+.stat-label{font-size:12.5px;color:var(--text-soft);margin-top:2px;}
+
+.two-col{display:grid;grid-template-columns:1.4fr 1fr;gap:20px;margin-bottom:26px;}
+@media (max-width:900px){.two-col{grid-template-columns:1fr;}}
+.panel{background:var(--white);border:1px solid var(--gray);border-radius:14px;padding:22px;}
+.panel h2{font-family:'Fraunces',serif;font-weight:500;font-size:16.5px;margin-bottom:18px;color:var(--navy);}
+
+.bar-chart{display:flex;align-items:flex-end;gap:22px;height:170px;padding-top:10px;}
+.bar-col{display:flex;flex-direction:column;align-items:center;gap:8px;flex:1;height:100%;justify-content:flex-end;}
+.bar-track{width:34px;background:var(--surface);border-radius:6px 6px 0 0;position:relative;height:100%;display:flex;align-items:flex-end;overflow:hidden;}
+.bar-fill{width:100%;background:var(--navy);border-radius:6px 6px 0 0;transition:height .4s;}
+.bar-count{font-size:11.5px;color:var(--text-soft);font-weight:600;}
+.bar-label{font-size:12px;color:var(--text-soft);}
+
+.activity-list{list-style:none;}
+.activity-item{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--gray);}
+.activity-item:last-child{border-bottom:none;}
+.activity-dot{width:8px;height:8px;border-radius:50%;background:var(--green);margin-top:6px;flex-shrink:0;}
+.activity-text{font-size:13.5px;}
+.activity-time{font-size:11.5px;color:var(--text-soft);}
+
+.grid{display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start;}
+@media (max-width:900px){.grid{grid-template-columns:1fr;}}
+label{display:block;font-size:12.5px;font-weight:600;color:var(--text);margin-bottom:6px;margin-top:14px;}
+label:first-of-type{margin-top:0;}
+input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--gray);border-radius:9px;font-size:14px;font-family:'Inter',sans-serif;outline:none;}
+input:focus,select:focus,textarea:focus{border-color:var(--navy);}
+textarea{resize:vertical;min-height:64px;}
+.btn-submit{width:100%;margin-top:18px;padding:11px;border:none;border-radius:10px;background:var(--navy);color:var(--white);font-weight:600;font-size:14px;cursor:pointer;transition:.2s;}
+.btn-submit:hover{background:var(--navy-2);}
+
+table{width:100%;border-collapse:collapse;}
+th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-soft);padding:0 8px 10px;font-weight:600;}
+td{padding:11px 8px;border-top:1px solid var(--gray);font-size:13.5px;vertical-align:middle;}
+.sector-pill{display:inline-block;background:var(--navy-tint);color:var(--navy-2);padding:3px 10px;border-radius:12px;font-size:11.5px;font-weight:600;}
+.status-pill{display:inline-block;padding:3px 10px;border-radius:12px;font-size:11.5px;font-weight:600;}
+.status-pill.active{background:var(--green-tint);color:#2C6B2C;}
+.status-pill.inactive{background:#F0EFEA;color:var(--text-soft);}
+.row-actions{display:flex;gap:6px;}
+.row-actions form{display:inline;}
+.action-btn{border:1px solid var(--gray);background:var(--white);padding:5px 10px;border-radius:8px;font-size:12px;cursor:pointer;transition:.2s;color:var(--text);}
+.action-btn:hover{border-color:var(--navy);color:var(--navy);}
+.action-btn.danger:hover{border-color:#A23B3B;color:#A23B3B;}
+.empty-row td{color:var(--text-soft);font-style:italic;text-align:center;padding:26px 10px;}
+</style>
+</head>
+<body>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <img src="{{ url_for('static', filename='images/logo.png') }}" alt="MRE AI" style="height:32px;width:auto;">
+      <div><div class="sidebar-logo-title">MRE AI</div><div class="sidebar-logo-sub">Intelligence au service du pays</div></div>
+    </div>
+    <a href="{{ url_for('admin_dashboard') }}" class="nav-item active"><span class="ic">▦</span> Dashboard</a>
+    <a href="{{ url_for('observatory') }}" class="nav-item"><span class="ic">👥</span> Observatoire</a>
+    <a href="{{ url_for('home') }}" class="nav-item"><span class="ic">🌐</span> Voir le site</a>
+    <div class="sidebar-bottom">
+      <a href="{{ url_for('logout') }}" class="nav-item"><span class="ic">⏻</span> Déconnexion</a>
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <h1>Dashboard</h1>
+      <div class="who">
+        <div class="who-avatar">{{ user.email[0] | upper }}</div>
+        <span>{{ user.email }}</span>
+      </div>
+    </div>
+
+    <div class="content">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}
+      {% endwith %}
+
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-icon navy">👥</div>
+          <div class="stat-value">{{ stats.total_users }}</div>
+          <div class="stat-label">Comptes administrateurs</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon green">📋</div>
+          <div class="stat-value">{{ stats.total_posts }}</div>
+          <div class="stat-label">Profils dans l'Observatoire</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon gold">✓</div>
+          <div class="stat-value">{{ stats.active_posts }}</div>
+          <div class="stat-label">Profils visibles publiquement</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon navy">📊</div>
+          <div class="stat-value">4</div>
+          <div class="stat-label">Secteurs couverts</div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="panel">
+          <h2>Répartition par secteur</h2>
+          <div class="bar-chart">
+            {% for s in sectors %}
+            {% set count = stats.sector_counts[s] %}
+            {% set pct = (count / stats.max_sector_count * 100) if stats.max_sector_count else 0 %}
+            <div class="bar-col">
+              <span class="bar-count">{{ count }}</span>
+              <div class="bar-track"><div class="bar-fill" style="height:{{ pct }}%;"></div></div>
+              <span class="bar-label">{{ sector_labels[s] }}</span>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="panel">
+          <h2>Activité récente</h2>
+          <ul class="activity-list">
+            {% for post in recent %}
+            <li class="activity-item">
+              <div class="activity-dot"></div>
+              <div>
+                <div class="activity-text">Profil « {{ post.title }} » ajouté ({{ post.sector_label() }})</div>
+                <div class="activity-time">{{ post.created_at.strftime('%d/%m/%Y %H:%M') }}</div>
+              </div>
+            </li>
+            {% else %}
+            <li class="activity-item"><div class="activity-text" style="color:var(--text-soft);">Aucune activité pour le moment.</div></li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="panel">
+          <h2>Ajouter un profil</h2>
+          <form method="POST" action="{{ url_for('add_post') }}">
+            <label for="title">Nom</label>
+            <input type="text" id="title" name="title" placeholder="Ex : Youssef El Amrani" required>
+
+            <label for="sector">Secteur</label>
+            <select id="sector" name="sector" required>
+              {% for s in sectors %}<option value="{{ s }}">{{ sector_labels[s] }}</option>{% endfor %}
+            </select>
+
+            <label for="country">Pays</label>
+            <input type="text" id="country" name="country" placeholder="Ex : France">
+
+            <label for="years_experience">Années d'expérience</label>
+            <input type="number" id="years_experience" name="years_experience" min="0" placeholder="Ex : 5">
+
+            <label for="expertise_tags">Compétences (séparées par une virgule)</label>
+            <input type="text" id="expertise_tags" name="expertise_tags" placeholder="Ex : Java, Backend, Spring">
+
+            <label for="description">Description</label>
+            <textarea id="description" name="description" placeholder="Court résumé du profil"></textarea>
+
+            <button type="submit" class="btn-submit">Publier le profil</button>
+          </form>
+        </div>
+
+        <div class="panel">
+          <h2>Profils publiés</h2>
+          <table>
+            <thead><tr><th>Nom</th><th>Secteur</th><th>XP</th><th>Statut</th><th></th></tr></thead>
+            <tbody>
+              {% for post in posts %}
+              <tr>
+                <td>{{ post.title }}</td>
+                <td><span class="sector-pill">{{ post.sector_label() }}</span></td>
+                <td>{{ post.years_experience if post.years_experience is not none else '—' }}</td>
+                <td><span class="status-pill {{ 'active' if post.is_active else 'inactive' }}">{{ 'Visible' if post.is_active else 'Masqué' }}</span></td>
+                <td>
+                  <div class="row-actions">
+                    <form method="POST" action="{{ url_for('toggle_post', post_id=post.id) }}">
+                      <button type="submit" class="action-btn">{{ 'Masquer' if post.is_active else 'Afficher' }}</button>
+                    </form>
+                    <form method="POST" action="{{ url_for('delete_post', post_id=post.id) }}" onsubmit="return confirm('Supprimer ce profil ?');">
+                      <button type="submit" class="action-btn danger">Supprimer</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+              {% else %}
+              <tr class="empty-row"><td colspan="5">Aucun profil pour le moment.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

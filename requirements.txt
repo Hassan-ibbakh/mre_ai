@@ -1,0 +1,15 @@
+flask==3.0.3
+flask-cors==4.0.1
+flask-sqlalchemy==3.1.1
+flask-login==0.6.3
+python-dotenv==1.0.1
+bcrypt==4.2.0
+markdown==3.6
+langchain==0.3.13
+langchain-core
+langchain-community==0.3.13
+langchain-groq==0.2.1
+langchain-huggingface==0.1.2
+sentence-transformers==3.3.1
+chromadb>=1.0.0
+pypdf==4.2.0

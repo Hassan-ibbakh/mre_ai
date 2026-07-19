@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inscription Admin - MRE AI</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f8f9fa;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .register-container {
+            background: white;
+            padding: 35px 40px;
+            border-radius: 16px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 450px;
+        }
+        .register-container h1 {
+            color: #0b1e33;
+            margin-bottom: 5px;
+        }
+        .register-container h1 span { color: #e6b12e; }
+        .register-container .subtitle {
+            color: #6c757d;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+        .admin-badge {
+            display: inline-block;
+            background: #e6b12e;
+            color: #0b1e33;
+            padding: 2px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+        .form-group {
+            margin-bottom: 14px;
+        }
+        .form-group label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 4px;
+            color: #0b1e33;
+            font-size: 13px;
+        }
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 10px 14px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 15px;
+            transition: 0.3s;
+        }
+        .form-group input:focus, .form-group select:focus {
+            border-color: #e6b12e;
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(230, 177, 46, 0.2);
+        }
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        .btn-submit {
+            width: 100%;
+            padding: 13px;
+            background: #e6b12e;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 16px;
+            color: #0b1e33;
+            cursor: pointer;
+            transition: 0.3s;
+            margin-top: 5px;
+        }
+        .btn-submit:hover {
+            background: #f5c542;
+        }
+        .flash-messages { margin-bottom: 12px; }
+        .flash {
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-weight: 500;
+            font-size: 13px;
+        }
+        .flash.error { background: #f8d7da; color: #721c24; }
+        .flash.success { background: #d4edda; color: #155724; }
+        .back-home {
+            display: block;
+            text-align: center;
+            margin-top: 15px;
+            color: #6c757d;
+            font-size: 13px;
+            text-decoration: none;
+        }
+        .back-home:hover { color: #0b1e33; }
+        .login-link {
+            text-align: center;
+            margin-top: 12px;
+            font-size: 14px;
+        }
+        .login-link a {
+            color: #e6b12e;
+            text-decoration: none;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="register-container">
+        <div class="admin-badge">🔒 CRÉATION ADMIN</div>
+        <h1>MRE <span>AI</span></h1>
+        <p class="subtitle">Créer un nouvel administrateur</p>
+
+        <div class="flash-messages">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% for category, message in messages %}
+                    <div class="flash {{ category }}">{{ message }}</div>
+                {% endfor %}
+            {% endwith %}
+        </div>
+
+        <form method="POST">
+            <div class="form-group">
+                <label for="email">Email</label>
+                <input type="email" id="email" name="email" required placeholder="admin@mre.ai">
+            </div>
+            <div class="form-group">
+                <label for="password">Mot de passe</label>
+                <input type="password" id="password" name="password" required placeholder="••••••••" minlength="6">
+            </div>
+            <div class="form-group">
+                <label for="country">Pays</label>
+                <input type="text" id="country" name="country" placeholder="Maroc">
+            </div>
+            <div class="form-group">
+                <label for="sector">Secteur d'intérêt</label>
+                <select id="sector" name="sector">
+                    <option value="real_estate">Immobilier</option>
+                    <option value="agriculture">Agriculture</option>
+                    <option value="industry">Industrie</option>
+                    <option value="tourism">Tourisme</option>
+                </select>
+            </div>
+            <button type="submit" class="btn-submit">Créer l'administrateur</button>
+        </form>
+
+        <div class="login-link">
+            Déjà un compte ? <a href="{{ url_for('login') }}">Se connecter</a>
+        </div>
+        <a href="{{ url_for('home') }}" class="back-home">← Retour à l'accueil</a>
+    </div>
+</body>
+</html>
