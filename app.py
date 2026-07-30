@@ -9,21 +9,11 @@ from flask_login import LoginManager, UserMixin, login_user, login_required, log
 from dotenv import load_dotenv
 import bcrypt
 import markdown
-from datetime import datetime
+from datetime import datetime, timezone
+from sqlalchemy import inspect, text
 
-# ----- Imports Groq + embeddings locaux -----
-from langchain_groq import ChatGroq
-from langchain_huggingface import HuggingFaceEmbeddings
-# ---------------------------------------------
-
-# ----- Imports LangChain -----
-from langchain_community.vectorstores import Chroma
-from langchain_community.document_loaders import TextLoader
-from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain.chains.combine_documents import create_stuff_documents_chain
-from langchain.chains.retrieval import create_retrieval_chain
-from langchain_core.prompts import ChatPromptTemplate
-# -------------------------
+from agents import create_agent_chain, get_agent as get_agent_chain, get_router_agent, get_observatory_agent, discover_talents_from_sources, start_daily_sync
+from agents.sector_agent import ensure_data_files
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
@@ -40,6 +30,30 @@ SECTOR_LABELS = {
     "agriculture": "Agriculture",
     "industry": "Industrie",
     "tourism": "Tourisme",
+}
+
+OBSERVATORY_DOMAINS = [
+    "tech",
+    "health",
+    "education",
+    "agriculture",
+    "industry",
+    "finance",
+    "creative",
+    "social",
+    "other",
+]
+
+OBSERVATORY_DOMAIN_LABELS = {
+    "tech": "Technologie",
+    "health": "Santé",
+    "education": "Éducation",
+    "agriculture": "Agriculture",
+    "industry": "Industrie",
+    "finance": "Finance",
+    "creative": "Créatif",
+    "social": "Social",
+    "other": "Autre",
 }
 
 # Chaque agent (secteur, router, observatoire) peut avoir sa propre cle Groq,
@@ -94,19 +108,23 @@ class User(UserMixin, db.Model):
 
 
 class Post(db.Model):
-    """Un profil / une annonce affiche dans l'Observatoire des Competences."""
+    """Un profil / une annonce affiche dans l'Observatoire des Talents Marocains."""
     id = db.Column(db.Integer, primary_key=True)
-    title = db.Column(db.String(150), nullable=False)  # nom du profil ou intitule de l'annonce
+    title = db.Column(db.String(150), nullable=False)
     sector = db.Column(db.String(50), nullable=False)
     country = db.Column(db.String(100))
-    expertise_tags = db.Column(db.String(200))  # tags separes par des virgules, ex: "Java,Backend"
-    years_experience = db.Column(db.Integer)  # annees d'experience du profil
+    expertise_tags = db.Column(db.String(200))
+    years_experience = db.Column(db.Integer)
     description = db.Column(db.Text)
     is_active = db.Column(db.Boolean, default=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    source_url = db.Column(db.String(500))
+    source_name = db.Column(db.String(150))
+    image_url = db.Column(db.String(500))
+    auto_discovered = db.Column(db.Boolean, default=False)
 
     def sector_label(self):
-        return SECTOR_LABELS.get(self.sector, self.sector)
+        return OBSERVATORY_DOMAIN_LABELS.get(self.sector, SECTOR_LABELS.get(self.sector, self.sector))
 
     def tags_list(self):
         if not self.expertise_tags:
@@ -127,231 +145,113 @@ login_manager.login_view = "login"
 login_manager.init_app(app)
 
 
+def ensure_post_columns():
+    inspector = inspect(db.engine)
+    columns = {column["name"] for column in inspector.get_columns("post")}
+    with db.engine.begin() as connection:
+        if "source_url" not in columns:
+            connection.execute(text("ALTER TABLE post ADD COLUMN source_url VARCHAR(500)"))
+        if "source_name" not in columns:
+            connection.execute(text("ALTER TABLE post ADD COLUMN source_name VARCHAR(150)"))
+        if "image_url" not in columns:
+            connection.execute(text("ALTER TABLE post ADD COLUMN image_url VARCHAR(500)"))
+        if "auto_discovered" not in columns:
+            connection.execute(text("ALTER TABLE post ADD COLUMN auto_discovered BOOLEAN DEFAULT 0"))
+
+
 @login_manager.user_loader
 def load_user(user_id):
     return User.query.get(int(user_id))
 
 
 # =============================================
-# DATA INGESTION (Multi-secteurs)
-# =============================================
-VECTOR_STORE_DIR = "./chroma_db"
-
-KNOWLEDGE_FILES = {
-    "real_estate": "data/real_estate_knowledge.txt",
-    "agriculture": "data/agriculture_knowledge.txt",
-    "industry": "data/industry_knowledge.txt",
-    "tourism": "data/tourism_knowledge.txt",
-}
-
-DEFAULT_DATA = {
-    "real_estate": """INVESTISSEMENT IMMOBILIER AU MAROC POUR LES MRE
-
-Les Marocains Residant a l'Etranger (MRE) peuvent acquerir des biens immobiliers au Maroc sans autorisation prealable.
-
-FISCALITE :
-- TVA : 20% pour les logements neufs
-- Droits d'enregistrement : 4% pour les biens anciens
-- Taxe fonciere : taux progressif de 10% a 30%
-
-VILLES PRINCIPALES :
-- Casablanca : prix moyen 12 000 MAD/m2, rendement 7.8%
-- Marrakech : prix moyen 10 000 MAD/m2, rendement 6.8%
-- Tanger : prix moyen 8 500 MAD/m2, rendement 8.0%
-
-Les MRE beneficient d'un regime fiscal avantageux sur les revenus locatifs.
-Il est conseille de passer par un notaire marocain pour securiser la transaction.
-""",
-    "agriculture": """INVESTISSEMENT AGRICOLE AU MAROC POUR LES MRE
-
-Le Maroc offre d'importantes opportunites dans le secteur agricole et agro-industriel.
-
-PROGRAMMES PHARES :
-- Plan Maroc Vert : soutien aux projets agricoles durables
-- Generation Green 2020-2030 : modernisation du secteur
-
-ZONES PROMETTEUSES :
-- Region de Meknes : cereales et oleagineux
-- Region d'Agadir : agrumes et maraichage
-- Region de Marrakech : huile d'olive et vigne
-
-FISCALITE :
-- Exoneration partielle d'impot sur les societes (5 ans)
-- TVA reduite (7%) pour les equipements agricoles
-- Credit agricole a taux bonifies pour les MRE
-
-Le potentiel de rendement est compris entre 6% et 12% selon le type de culture.
-""",
-    "industry": """INVESTISSEMENT INDUSTRIEL AU MAROC POUR LES MRE
-
-Le secteur industriel marocain est en pleine expansion, notamment dans les zones franches.
-
-ZONES INDUSTRIELLES :
-- Tanger Med : zone franche, logistique et automobile
-- Casablanca : aeronautique et pharmaceutique
-- Kenitra : automobile et industrie legere
-
-AVANTAGES FISCAUX :
-- Exoneration d'impot sur les societes (5 ans en zone franche)
-- TVA a 0% sur les equipements importes
-- Credit d'impot pour la recherche (30%)
-
-PROJETS D'AVENIR :
-- Industrie 4.0 : digitalisation des usines
-- Energies renouvelables : solaire et eolien
-
-Investissement minimum recommande : 250 000 MAD.
-""",
-    "tourism": """INVESTISSEMENT TOURISTIQUE AU MAROC POUR LES MRE
-
-Le secteur touristique est strategique pour le Maroc, avec une croissance soutenue.
-
-DESTINATIONS CLES :
-- Marrakech : hotellerie haut de gamme, riads
-- Agadir : tourisme balneaire
-- Fes : tourisme culturel
-- Essaouira : tourisme alternatif
-
-PROJETS PHARES :
-- Vision 2030 : developpement du tourisme durable
-- Complexes hoteliers 5 etoiles
-- Eco-lodges en zones rurales
-
-AVANTAGES :
-- Credits d'impot pour les investissements hoteliers (30%)
-- Exoneration de TVA sur la construction
-- Subventions pour les projets en zones rurales
-
-Investissement minimum recommande : 1 000 000 MAD.
-""",
-}
-
-
-def ensure_data_files():
-    os.makedirs("data", exist_ok=True)
-    for sector, filepath in KNOWLEDGE_FILES.items():
-        if not os.path.exists(filepath):
-            with open(filepath, "w", encoding="utf-8") as f:
-                f.write(DEFAULT_DATA.get(sector, f"Donnees par defaut pour {sector}"))
-
-
-def load_and_split_documents(file_path):
-    loader = TextLoader(file_path, encoding="utf-8")
-    documents = loader.load()
-    text_splitter = RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=100)
-    return text_splitter.split_documents(documents)
-
-
-def get_vectorstore(sector):
-    persist_dir = os.path.join(VECTOR_STORE_DIR, sector)
-    embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
-
-    if os.path.exists(persist_dir) and os.listdir(persist_dir):
-        vectorstore = Chroma(persist_directory=persist_dir, embedding_function=embeddings)
-        logger.info("Base vectorielle chargee pour %s", sector)
-    else:
-        logger.info("Creation de la base vectorielle pour %s...", sector)
-        chunks = load_and_split_documents(KNOWLEDGE_FILES[sector])
-        vectorstore = Chroma.from_documents(
-            documents=chunks,
-            embedding=embeddings,
-            persist_directory=persist_dir,
-        )
-        vectorstore.persist()
-        logger.info("Base vectorielle sauvegardee pour %s", sector)
-    return vectorstore
-
-
-def create_agent_chain(sector):
-    vectorstore = get_vectorstore(sector)
-    llm = ChatGroq(model="llama-3.3-70b-versatile", temperature=0.2, api_key=get_groq_api_key(sector))
-
-    system_prompt = (
-        f"Vous etes un assistant expert en investissement dans le secteur "
-        f"{SECTOR_LABELS.get(sector, sector).lower()} au Maroc, "
-        "specialement concu pour les Marocains Residant a l'Etranger (MRE).\n"
-        "Repondez UNIQUEMENT en vous basant sur le contexte fourni ci-dessous.\n"
-        "Si le contexte ne contient pas la reponse, dites honnetement : "
-        "'Je ne dispose pas de cette information dans ma base de connaissances'.\n"
-        "Citez les sources si elles sont mentionnees dans le contexte.\n"
-        "Formatez vos reponses avec des listes a puces, des titres, et des chiffres "
-        "en gras pour les rendre plus lisibles.\n\n"
-        "Contexte :\n{context}"
-    )
-    prompt = ChatPromptTemplate.from_messages([
-        ("system", system_prompt),
-        ("human", "{input}"),
-    ])
-
-    question_answer_chain = create_stuff_documents_chain(llm, prompt)
-    retriever = vectorstore.as_retriever(search_kwargs={"k": 5})
-    rag_chain = create_retrieval_chain(retriever, question_answer_chain)
-    return rag_chain
-
-
-def get_router_agent():
-    llm = ChatGroq(model="llama-3.3-70b-versatile", temperature=0.0, api_key=get_groq_api_key("router"))
-    router_prompt = ChatPromptTemplate.from_messages([
-        ("system", """Tu es un routeur. Analyse la question de l'utilisateur et determine le secteur d'investissement le plus pertinent parmi :
-        'real_estate', 'agriculture', 'industry', 'tourism'.
-        Reponds UNIQUEMENT par le nom du secteur en minuscules, rien d'autre.
-        Si la question ne correspond a aucun secteur, reponds 'real_estate' par defaut.
-        Exemples :
-        - "acheter un appartement" -> real_estate
-        - "terrain agricole" -> agriculture
-        - "usine" -> industry
-        - "hotel" -> tourism"""),
-        ("human", "{input}"),
-    ])
-    chain = router_prompt | llm
-    return chain
-
-
-def get_observatory_agent():
-    """Agent de l'Observatoire des Competences : extrait les criteres de recherche
-    (competence, secteur, annees d'experience, pays) depuis une demande en langage
-    naturel, afin de matcher les profils enregistres en base."""
-    llm = ChatGroq(model="llama-3.3-70b-versatile", temperature=0.0, api_key=get_groq_api_key("observatory"))
-    extraction_prompt = ChatPromptTemplate.from_messages([
-        ("system", """Tu es un extracteur de criteres de recherche de profils professionnels.
-        Analyse la demande de l'utilisateur et renvoie UNIQUEMENT un objet JSON valide
-        (rien d'autre, pas de texte autour) avec les champs suivants :
-        {{
-          "keywords": ["mots-cles de competence, ex: Java, Backend"],
-          "min_years_experience": <nombre entier ou null si non precise>,
-          "sector": "real_estate|agriculture|industry|tourism|null",
-          "country": "pays precise ou null"
-        }}
-        Exemple : "je veux un developpeur Java avec 5 ans d'experience"
-        -> {{"keywords": ["Java", "Developpeur"], "min_years_experience": 5, "sector": null, "country": null}}"""),
-        ("human", "{input}"),
-    ])
-    chain = extraction_prompt | llm
-    return chain
-
-
-# =============================================
 # INITIALISATION DES AGENTS
 # =============================================
 ensure_data_files()
-agents = {}
-
-
-def get_agent(sector):
-    if sector not in agents:
-        agents[sector] = create_agent_chain(sector)
-    return agents[sector]
-
-
 router = get_router_agent()
 observatory_agent = get_observatory_agent()
 logger.info("Tous les agents sont prets.")
 
 # =============================================
-# CREATION DE L'ADMIN PAR DEFAUT (dev uniquement)
+# SYNCHRONISATION AUTOMATIQUE DE L'OBSERVATOIRE
 # =============================================
+
+# Le pipeline de decouverte consomme un quota Groq limite (tokens/jour). En
+# dev, relancer `python app.py` frequemment ne doit pas re-declencher un
+# cycle complet a chaque fois -- on ne relance au demarrage que si la
+# derniere synchro remonte a plus de SYNC_MIN_INTERVAL_HOURS.
+SYNC_MIN_INTERVAL_HOURS = float(os.environ.get("SYNC_MIN_INTERVAL_HOURS", "6"))
+_LAST_SYNC_MARKER = os.path.join("data", ".last_sync_at")
+
+
+def _hours_since_last_sync() -> float:
+    if not os.path.exists(_LAST_SYNC_MARKER):
+        return float("inf")
+    try:
+        with open(_LAST_SYNC_MARKER, "r", encoding="utf-8") as handle:
+            last_ts = float(handle.read().strip())
+        return (datetime.now(timezone.utc).timestamp() - last_ts) / 3600
+    except (ValueError, OSError):
+        return float("inf")
+
+
+def _mark_sync_now():
+    try:
+        os.makedirs(os.path.dirname(_LAST_SYNC_MARKER), exist_ok=True)
+        with open(_LAST_SYNC_MARKER, "w", encoding="utf-8") as handle:
+            handle.write(str(datetime.now(timezone.utc).timestamp()))
+    except OSError:
+        logger.warning("Impossible d'ecrire le marqueur de derniere synchro.")
+
+
+def sync_talents_dynamic():
+    """
+    Lance la decouverte AUTONOME de talents (RSS + recherche web Tavily + GitHub
+    via agents/talent_monitor.py), et insere en base les nouveaux profils juges
+    pertinents par l'agent LLM d'extraction. Aucune saisie manuelle requise.
+
+    Les profils sont publies automatiquement (is_active=True) ; l'admin garde
+    la possibilite de desactiver un profil incorrect depuis /admin.
+    """
+    all_posts = Post.query.all()
+    existing_urls = {p.source_url for p in all_posts if p.source_url}
+    existing_titles = {p.title.lower() for p in all_posts}
+    discovered = discover_talents_from_sources(
+        os.path.join("data", "talent_sources.json"),
+        existing_urls=existing_urls,
+        existing_titles=existing_titles,
+    )
+
+    created = 0
+    for item in discovered:
+        title = item["title"].strip()
+        if not title or title.lower() in existing_titles:
+            continue
+        post = Post(
+            title=title,
+            sector=item["sector"] or "other",
+            country=item["country"] or "Maroc",
+            expertise_tags=item.get("expertise_tags", "Talent, Monitor"),
+            description=item.get("description", ""),
+            years_experience=item.get("years_experience"),
+            is_active=True,
+            source_url=item.get("url", ""),
+            source_name=item.get("source", "Source externe"),
+            image_url=item.get("image_url", ""),
+            auto_discovered=True,
+        )
+        db.session.add(post)
+        existing_titles.add(title.lower())
+        created += 1
+    if created:
+        db.session.commit()
+    _mark_sync_now()
+    return created
+
+
 with app.app_context():
     db.create_all()
+    ensure_post_columns()
     admin = User.query.filter_by(email="admin@mre.ai").first()
     if not admin and DEBUG_MODE:
         default_password = os.environ.get("DEFAULT_ADMIN_PASSWORD", "admin123")
@@ -366,6 +266,31 @@ with app.app_context():
         db.session.commit()
         logger.warning("Compte admin cree pour le developpement : admin@mre.ai / %s "
                         "-- a changer avant toute mise en production.", default_password)
+
+
+def _run_startup_sync_and_scheduler():
+    """
+    Lance le premier cycle de synchro (si le throttle le permet) et demarre le
+    scheduler quotidien. Isole volontairement du bloc d'initialisation ci-dessus :
+    ce code consomme du quota Groq et ne doit tourner QUE quand on demarre
+    vraiment le serveur (`python app.py`), jamais quand `app.py` est simplement
+    importe comme module par un autre script (cleanup_existing_posts.py,
+    create_admin.py, etc.) -- sinon ces scripts declenchent par erreur un cycle
+    de decouverte complet a chaque execution.
+    """
+    with app.app_context():
+        hours_elapsed = _hours_since_last_sync()
+        if hours_elapsed >= SYNC_MIN_INTERVAL_HOURS:
+            synced_count = sync_talents_dynamic()
+            if synced_count:
+                logger.info("%s profils de talents decouverts automatiquement dans l'observatoire.", synced_count)
+        else:
+            logger.info(
+                "Synchronisation ignoree au demarrage (derniere synchro il y a %.1fh, seuil %sh). "
+                "Utilise le bouton 'Lancer la sync' dans /admin pour forcer un cycle immediat.",
+                hours_elapsed, SYNC_MIN_INTERVAL_HOURS,
+            )
+        start_daily_sync(app, sync_talents_dynamic)
 
 # =============================================
 # ROUTES PUBLIQUES (MRE - sans login)
@@ -384,11 +309,16 @@ def chat_page():
 
 @app.route("/observatory")
 def observatory():
-    """Page complete de l'Observatoire des Competences : recherche IA + annuaire filtrable."""
+    """Page de l'observatoire des talents marocains, par domaine et par pays."""
     active_posts = Post.query.filter_by(is_active=True).order_by(Post.created_at.desc()).all()
     countries = sorted({p.country for p in active_posts if p.country})
-    return render_template("observatory.html", posts=active_posts, sector_labels=SECTOR_LABELS,
-                            sectors=SECTORS, countries=countries)
+    return render_template(
+        "observatory.html",
+        posts=active_posts,
+        sector_labels=OBSERVATORY_DOMAIN_LABELS,
+        sectors=OBSERVATORY_DOMAINS,
+        countries=countries,
+    )
 
 
 @app.route("/api/chat", methods=["POST"])
@@ -415,7 +345,7 @@ def chat():
             if sector not in SECTORS:
                 sector = "real_estate"
 
-        chain = get_agent(sector)
+        chain = get_agent_chain(sector)
         context_extra = " L'utilisateur est un MRE interesse par l'investissement au Maroc."
         full_prompt = user_message + context_extra
 
@@ -447,7 +377,7 @@ def chat():
 def observatory_chat():
     """Agent conversationnel de l'Observatoire des Competences : l'utilisateur decrit
     un besoin en langage naturel et l'agent recommande les profils correspondants
-    parmi les profils enregistres en base par l'admin."""
+    parmi les profils enregistres en base (alimentee automatiquement)."""
     data = request.get_json()
     if not data:
         return jsonify({"error": "Requete invalide"}), 400
@@ -565,21 +495,39 @@ def login():
 def admin_dashboard():
     posts = Post.query.order_by(Post.created_at.desc()).all()
     sector_counts = {s: sum(1 for p in posts if p.sector == s) for s in SECTORS}
+    domain_counts = {d: sum(1 for p in posts if p.sector == d) for d in OBSERVATORY_DOMAINS}
     stats = {
         "total_posts": len(posts),
         "active_posts": sum(1 for p in posts if p.is_active),
+        "inactive_posts": sum(1 for p in posts if not p.is_active),
+        "auto_discovered_posts": sum(1 for p in posts if p.auto_discovered),
         "total_users": User.query.count(),
         "sector_counts": sector_counts,
+        "domain_counts": domain_counts,
         "max_sector_count": max(sector_counts.values()) if sector_counts else 1,
+        "max_domain_count": max(domain_counts.values()) if domain_counts else 1,
+        "countries": len({p.country for p in posts if p.country}),
+        "with_experience": sum(1 for p in posts if p.years_experience is not None),
     }
     recent = posts[:5]
-    return render_template("admin.html", user=current_user, posts=posts, stats=stats, recent=recent,
-                            sector_labels=SECTOR_LABELS, sectors=SECTORS)
+    return render_template(
+        "admin.html",
+        user=current_user,
+        posts=posts,
+        stats=stats,
+        recent=recent,
+        sector_labels=SECTOR_LABELS,
+        sectors=SECTORS,
+        domain_labels=OBSERVATORY_DOMAIN_LABELS,
+        domains=OBSERVATORY_DOMAINS,
+    )
 
 
 @app.route("/admin/posts/add", methods=["POST"])
 @login_required
 def add_post():
+    """Ajout manuel conserve comme exception (correction, profil VIP...) : ce
+    n'est plus le mode d'alimentation principal de l'Observatoire."""
     title = request.form.get("title", "").strip()
     sector = request.form.get("sector", "")
     country = request.form.get("country", "").strip()
@@ -595,6 +543,7 @@ def add_post():
         title=title, sector=sector, country=country,
         expertise_tags=expertise_tags, description=description,
         years_experience=int(years_experience) if years_experience.isdigit() else None,
+        auto_discovered=False,
     )
     db.session.add(post)
     db.session.commit()
@@ -622,6 +571,14 @@ def delete_post(post_id):
     return redirect(url_for("admin_dashboard"))
 
 
+@app.route("/admin/talents/sync", methods=["POST"])
+@login_required
+def sync_talents_admin():
+    count = sync_talents_dynamic()
+    flash(f"Synchronisation terminee. {count} nouveau(x) profil(s) decouvert(s) automatiquement.", "success")
+    return redirect(url_for("admin_dashboard"))
+
+
 @app.route("/logout")
 @login_required
 def logout():
@@ -634,4 +591,5 @@ def logout():
 # LANCEMENT
 # =============================================
 if __name__ == "__main__":
+    _run_startup_sync_and_scheduler()
     app.run(debug=DEBUG_MODE, host="0.0.0.0", port=5000)

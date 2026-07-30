@@ -1,6 +1,6 @@
 from flask import Blueprint, request, jsonify
 from flask_login import login_required, current_user
-from utils import create_agent_chain, get_router_agent
+from agents import create_agent_chain, get_router_agent
 
 chat = Blueprint('chat', __name__)
 

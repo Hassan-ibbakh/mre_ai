@@ -1,0 +1,29 @@
+[
+  {
+    "title": "Sara Khattabi",
+    "sector": "industry",
+    "country": "Maroc",
+    "expertise_tags": "Industrie, Supply Chain, Lean",
+    "years_experience": 6,
+    "description": "Profil marocain reconnu dans l'industrie, spécialisé en Supply Chain et Lean.",
+    "source_url": "source:manuel"
+  },
+  {
+    "title": "Youssef El Idrissi",
+    "sector": "real_estate",
+    "country": "Maroc",
+    "expertise_tags": "Immobilier, Finance, Investissement",
+    "years_experience": 10,
+    "description": "Profil marocain actif dans l'immobilier, la finance et l'investissement.",
+    "source_url": "source:manuel"
+  },
+  {
+    "title": "Amina Benali",
+    "sector": "agriculture",
+    "country": "Maroc",
+    "expertise_tags": "Agriculture, Agro-tech, Data",
+    "years_experience": 8,
+    "description": "Talent marocain dans l'agriculture et l'innovation agro-tech.",
+    "source_url": "source:manuel"
+  }
+]

@@ -145,7 +145,11 @@ footer p.copyright{opacity:.55;font-size:12.5px;}
       {% for post in posts %}
       <div class="expert-card" data-sector="{{ post.sector }}" data-country="{{ post.country or '' }}">
         <div class="expert-top">
+          {% if post.image_url %}
+          <img src="{{ post.image_url }}" alt="{{ post.title }}" style="width:40px;height:40px;border-radius:50%;object-fit:cover;">
+          {% else %}
           <div class="avatar">{{ post.initials() }}</div>
+          {% endif %}
           <div>
             <div class="expert-name">{{ post.title }}</div>
             <div class="expert-loc">{{ post.country or "Pays non précisé" }}{% if post.years_experience %} · {{ post.years_experience }} ans d'XP{% endif %}</div>
@@ -155,6 +159,11 @@ footer p.copyright{opacity:.55;font-size:12.5px;}
           <span class="tag-pill navy">{{ post.sector_label() }}</span>
           {% for tag in post.tags_list() %}<span class="tag-pill green">{{ tag }}</span>{% endfor %}
         </div>
+        {% if post.source_name or post.source_url %}
+        <div style="margin-top:10px;font-size:11.5px;color:var(--text-soft);">
+          Source : {% if post.source_url %}<a href="{{ post.source_url }}" target="_blank" rel="noopener noreferrer" style="color:var(--navy);font-weight:600;">{{ post.source_name or 'Voir la source' }}</a>{% else %}{{ post.source_name }}{% endif %}
+        </div>
+        {% endif %}
       </div>
       {% else %}
       <p class="no-results">Aucun profil publié pour le moment.</p>
